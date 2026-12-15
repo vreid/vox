@@ -124,7 +124,12 @@ func execute(opts options) (result, error) {
 		applyOverrides(&pl, opts)
 		pl = planWithDefaults(pl)
 
-		return fillPlanResult(res, pl, cat)
+		res, err = fillPlanResult(res, pl, cat)
+		if err != nil {
+			return result{}, err
+		}
+
+		return res, writeSidecar(opts, metadataBaseName(opts), &res)
 	}
 
 	chatKey, ttsKey, err := loadKeys()
@@ -341,11 +346,12 @@ func saveAudio(opts options, raw []byte, res *result) error {
 
 	res.AudioPath = outPath
 
-	return writeSidecar(opts, base, res)
+	return writeSidecar(opts, metadataBaseName(opts), res)
 }
 
 func writeSidecar(opts options, base string, res *result) error {
 	meta := map[string]any{
+		"tool":             "vox",
 		"request":          res.Request,
 		"text":             res.Text,
 		"voice_preset":     res.VoicePreset,
@@ -358,19 +364,18 @@ func writeSidecar(opts options, base string, res *result) error {
 		"model":            res.Model,
 		"effort":           res.Effort,
 		"total_tokens":     res.TotalTokens,
+		"dry_run":          res.DryRun,
 	}
 
-	b, err := json.MarshalIndent(meta, "", jsonIndent)
-	if err != nil {
-		return fmt.Errorf("encode sidecar: %w", err)
+	return writeMetadataFile(opts.metadataDir, base, meta)
+}
+
+func metadataBaseName(opts options) string {
+	if opts.name != "" {
+		return opts.name
 	}
 
-	path := filepath.Join(opts.outDir, base+".json")
-	if err := os.WriteFile(path, b, fileMode); err != nil {
-		return fmt.Errorf("write sidecar %s: %w", path, err)
-	}
-
-	return nil
+	return defaultBaseName(opts.request)
 }
 
 func defaultBaseName(request string) string {

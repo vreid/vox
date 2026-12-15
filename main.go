@@ -19,18 +19,19 @@ const (
 )
 
 type options struct {
-	request    string
-	outDir     string
-	name       string
-	preset     string
-	delivery   string
-	effort     string
-	model      string
-	maxTokens  int
-	promptsDir string
-	dryRun     bool
-	jsonOutput bool
-	noLLM      bool
+	request     string
+	outDir      string
+	name        string
+	preset      string
+	delivery    string
+	effort      string
+	model       string
+	maxTokens   int
+	promptsDir  string
+	metadataDir string
+	dryRun      bool
+	jsonOutput  bool
+	noLLM       bool
 }
 
 type appExitError struct {
@@ -118,6 +119,7 @@ func buildFlags() []cli.Flag {
 		&cli.StringFlag{Name: "effort", Value: defaultEffort, Usage: "reasoning effort: low, high, max"},
 		&cli.IntFlag{Name: "max-tokens", Value: defaultTokens, Usage: "max tokens for the speech writer"},
 		&cli.StringFlag{Name: "prompts-dir", Usage: "directory with system/ and user/ markdown prompts"},
+		&cli.StringFlag{Name: "metadata-dir", Usage: "private metadata directory"},
 		&cli.BoolFlag{Name: "no-llm", Usage: "skip the speech writer; speak the request text as-is"},
 		&cli.BoolFlag{Name: "dry-run", Usage: "show the prompts without calling the APIs"},
 		&cli.BoolFlag{Name: "json", Usage: "print a JSON result object"},
@@ -140,18 +142,19 @@ func runAction(_ context.Context, cmd *cli.Command) error {
 
 func optionsFromCommand(cmd *cli.Command) (options, error) {
 	opts := options{
-		request:    strings.TrimSpace(strings.Join(cmd.Args().Slice(), " ")),
-		outDir:     cmd.String("out"),
-		name:       cmd.String("name"),
-		preset:     cmd.String("preset"),
-		delivery:   cmd.String("delivery"),
-		effort:     cmd.String("effort"),
-		model:      cmd.String("model"),
-		maxTokens:  cmd.Int("max-tokens"),
-		promptsDir: cmd.String("prompts-dir"),
-		dryRun:     cmd.Bool("dry-run"),
-		jsonOutput: cmd.Bool("json"),
-		noLLM:      cmd.Bool("no-llm"),
+		request:     strings.TrimSpace(strings.Join(cmd.Args().Slice(), " ")),
+		outDir:      cmd.String("out"),
+		name:        cmd.String("name"),
+		preset:      cmd.String("preset"),
+		delivery:    cmd.String("delivery"),
+		effort:      cmd.String("effort"),
+		model:       cmd.String("model"),
+		maxTokens:   cmd.Int("max-tokens"),
+		promptsDir:  cmd.String("prompts-dir"),
+		metadataDir: cmd.String("metadata-dir"),
+		dryRun:      cmd.Bool("dry-run"),
+		jsonOutput:  cmd.Bool("json"),
+		noLLM:       cmd.Bool("no-llm"),
 	}
 
 	return opts, validateOptions(opts)
@@ -196,12 +199,17 @@ func newExitError(msg string, code int) error {
 	return &appExitError{msg: msg, code: code}
 }
 
+type publicResult struct {
+	AudioPath string `json:"audio_path,omitempty"`
+	DryRun    bool   `json:"dry_run,omitempty"`
+}
+
 func emitResult(opts options, res result) error {
 	if opts.jsonOutput {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", jsonIndent)
 
-		if err := enc.Encode(res); err != nil {
+		if err := enc.Encode(publicResult{AudioPath: res.AudioPath, DryRun: res.DryRun}); err != nil {
 			return fmt.Errorf("encode result: %w", err)
 		}
 
@@ -209,7 +217,7 @@ func emitResult(opts options, res result) error {
 	}
 
 	if opts.dryRun {
-		writeDryRun(res)
+		writeLine(os.Stdout, "dry-run\n")
 
 		return nil
 	}
@@ -217,13 +225,6 @@ func emitResult(opts options, res result) error {
 	writeLine(os.Stdout, res.AudioPath+"\n")
 
 	return nil
-}
-
-func writeDryRun(res result) {
-	writeLine(os.Stdout, "text: "+res.Text+"\n")
-	writeLine(os.Stdout, "preset: "+res.VoicePreset+"\n")
-	writeLine(os.Stdout, "delivery: "+res.Delivery+"\n")
-	writeLine(os.Stdout, "\nsystem:\n"+res.System+"\nuser:\n"+res.User)
 }
 
 func writeLine(w io.Writer, s string) {

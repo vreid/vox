@@ -40,8 +40,9 @@ Flags:
   --max-tokens N         Max tokens for the speech writer (default 2048)
   --no-llm               Skip the speech writer; speak the request text as-is
   --prompts-dir DIR      Directory with system/ and user/ markdown prompts (default: embedded)
-  --dry-run              Show the plan/prompts without calling the APIs
-  --json                 Print a JSON result object instead of only the saved path
+  --metadata-dir DIR     Private metadata directory (default ~/.local/state/neroka/metadata/vox)
+  --dry-run              Plan without calling the APIs; metadata goes to the private dir
+  --json                 Print a JSON object with only the saved audio path
   -h, --help, --usage    Show this help
 
 Environment:
@@ -51,6 +52,8 @@ Environment:
   DEEPINFRA_BASE_URL     Override DeepInfra API base
   VOX_FULL_HELP          Set to 1 to show this full usage on --help
   VOX_PROMPTS_DIR        Same as --prompts-dir
+  VOX_METADATA_DIR       Private metadata directory
+  NEROKA_METADATA_DIR    Shared root for private metadata directories
 
 Examples:
   vox "wish oppa good night"
